@@ -314,6 +314,7 @@ async function tryGemini(body, keys) {
 // СПИСОК кандидатів — якщо free-слаг у OpenRouter знову "згорить",
 // наступний у списку підхопить замість повного падіння провайдера.
 const OPENROUTER_FREE_MODELS = [
+    'openrouter/free',   // ← добавить эту строку первой
   'openai/gpt-oss-120b:free',
   'meta-llama/llama-3.3-70b-instruct:free',
   'deepseek/deepseek-chat-v3.1:free',
