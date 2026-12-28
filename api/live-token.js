@@ -1,4 +1,4 @@
-// Short-lived, model-restricted Gemini Live token for the teacher-only demo.
+// Short-lived, model-restricted Gemini Live token for the teacher demo or an owned tutor lesson.
 const BACKEND = 'https://quizai-backend-production.up.railway.app';
 const ALLOWED_ORIGINS = new Set(['https://www.quigen.app', 'https://quigen.app']);
 
@@ -15,8 +15,13 @@ export default async function handler(req, res) {
   const authorization = req.headers.authorization || '';
   if (!/^Bearer\s+\S+$/i.test(authorization)) return res.status(401).json({error:'unauthorized'});
   try {
-    // The backend validates the Supabase session, teacher role and per-user rate limit.
-    const gate = await fetch(BACKEND+'/analytics/voice-test/authorize', {
+    const lesson = req.body?.lesson;
+    if (lesson !== undefined && (typeof lesson !== 'string' || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(lesson))) {
+      return res.status(400).json({error:'invalid_lesson'});
+    }
+    // Separate scopes and quotas. A lesson must belong to the current Supabase user.
+    const route = lesson ? '/tutor/voice/'+lesson : '/analytics/voice-test/authorize';
+    const gate = await fetch(BACKEND+route, {
       method:'POST', headers:{Authorization:authorization}, signal:AbortSignal.timeout(12000)
     });
     if (!gate.ok) {

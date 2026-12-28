@@ -643,7 +643,7 @@ export default async function handler(req, res) {
     // йдемо одразу на Gemini без спроби Mistral.
     // model: 'qwen-vision' лишається доступним про запас, якщо колись
     // знадобиться повернутись до нього.
-    const providers = bodyForProviders.model === 'mistral-vision'
+    const providers = ['mistral-vision', 'gemini-text'].includes(bodyForProviders.model)
       ? [{ name: 'gemini', fn: tryGemini, keys: geminiKeys }]
       : bodyForProviders.model === 'qwen-vision'
       ? [{ name: 'qwen', fn: tryQwenVision, keys: openrouterKeys }, { name: 'gemini', fn: tryGemini, keys: geminiKeys }]
