@@ -24,7 +24,7 @@ const d=await response.json();
 if(!response.ok){results.push([response.status,d.error?.status]);continue}
 const data={model:'gemini-live-1'},active=true;
 const socket=new WebSocket(WS_URL+encodeURIComponent(d.name));socket.binaryType='arraybuffer';
-const stat={setup:false,bytes:0};
+const stat={setup:false,bytes:0},pcm=[];let listening=false;
 await new Promise(resolve=>{
 const done=()=>{clearTimeout(timer);resolve()};
 const timer=setTimeout(()=>{stat.timeout=true;done()},20000);
@@ -37,9 +37,19 @@ const msg=JSON.parse(typeof e.data==='string'?e.data:new TextDecoder().decode(e.
 if(msg.setupComplete){stat.setup=true;socket.send(JSON.stringify({realtimeInput:{text:'Озвуч дослівно лише цей текст українською: '+line}}))}
 if(msg.error){stat.code=msg.error.code;done()}
 const c=msg.serverContent||{};
-for(const p of c.modelTurn?.parts||[])if(p.inlineData?.data)stat.bytes+=Buffer.from(p.inlineData.data,'base64').length;
-if(c.outputTranscription?.text)stat.text=(stat.text||'')+c.outputTranscription.text;
-if(c.turnComplete){stat.complete=true;done()}
+for(const p of c.modelTurn?.parts||[])if(!listening&&p.inlineData?.data){const chunk=Buffer.from(p.inlineData.data,'base64');pcm.push(chunk);stat.bytes+=chunk.length;}
+if(!listening&&c.outputTranscription?.text)stat.text=(stat.text||'')+c.outputTranscription.text;
+if(c.inputTranscription?.text)stat.input=(stat.input||'')+c.inputTranscription.text;
+if(c.turnComplete&&listening){stat.second=true;done()}
+else if(c.turnComplete){
+stat.complete=true;listening=true;
+const buf=Buffer.concat(pcm),output=Buffer.alloc(Math.floor(buf.length/6)*4+48000);
+for(let i=0;i<output.length-48000;i+=2)output.writeInt16LE(buf.readInt16LE(Math.floor(i*.75)*2),i);
+let pos=0;const sender=setInterval(()=>{
+if(socket.readyState!==1||pos>=output.length){clearInterval(sender);return}
+socket.send(JSON.stringify({realtimeInput:{audio:{mimeType:'audio/pcm;rate=16000',data:output.subarray(pos,pos+3200).toString('base64')}}}));pos+=3200;
+},100)
+}
 };
 });
 socket.close();results.push(stat);
