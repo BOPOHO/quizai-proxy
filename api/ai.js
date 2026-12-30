@@ -61,13 +61,13 @@ async function tryGroq(body, keys) {
       }
       const data = await response.json();
       if (!response.ok) {
-        lastError = 'Groq HTTP ' + response.status + ' on key #' + (i + 1) + ': ' + JSON.stringify(data).slice(0, 200);
+        lastError = 'Groq HTTP ' + response.status + ' on key #' + (i + 1);
         lastStatus = response.status;
         continue;
       }
       return { ok: true, data, providerUsed: 'groq', keyIndex: i + 1 };
     } catch (e) {
-      lastError = 'Groq network error on key #' + (i + 1) + (e.name === 'AbortError' ? ' (timeout > ' + PROVIDER_TIMEOUT_MS + 'ms)' : ': ' + e.message);
+      lastError = 'Groq network error on key #' + (i + 1) + (e.name === 'AbortError' ? ' (timeout > ' + PROVIDER_TIMEOUT_MS + 'ms)' : ' (details omitted)');
       continue;
     }
   }
@@ -110,7 +110,7 @@ async function tryCerebras(body, keys) {
         }
         const data = await response.json();
         if (!response.ok) {
-          lastError = 'Cerebras HTTP ' + response.status + ' on key #' + (i + 1) + ' model ' + model + ': ' + JSON.stringify(data).slice(0, 200);
+          lastError = 'Cerebras HTTP ' + response.status + ' on key #' + (i + 1) + ' model ' + model;
           lastStatus = response.status;
           // 404 "model not found" — ця модель недоступна на цьому акаунті,
           // пробуємо fallback-модель з тим самим ключем. Будь-яка інша
@@ -121,7 +121,7 @@ async function tryCerebras(body, keys) {
         }
         return { ok: true, data, providerUsed: 'cerebras', keyIndex: i + 1 };
       } catch (e) {
-        lastError = 'Cerebras network error on key #' + (i + 1) + ' model ' + model + (e.name === 'AbortError' ? ' (timeout > ' + PROVIDER_TIMEOUT_MS + 'ms)' : ': ' + e.message);
+        lastError = 'Cerebras network error on key #' + (i + 1) + ' model ' + model + (e.name === 'AbortError' ? ' (timeout > ' + PROVIDER_TIMEOUT_MS + 'ms)' : ' (details omitted)');
         break;
       }
     }
@@ -226,7 +226,7 @@ async function tryGemini(body, keys) {
         lastError = 'Gemini HTTP ' + gRes.status + ' on key #' + (i + 1);
         lastStatus = gRes.status;
         keyStatuses.push(gRes.status);
-        if (!bodyByStatus[gRes.status]) bodyByStatus[gRes.status] = JSON.stringify(gData).slice(0, 180);
+        if (!bodyByStatus[gRes.status]) bodyByStatus[gRes.status] = '[details omitted]';
         continue;
       }
 
@@ -242,19 +242,19 @@ async function tryGemini(body, keys) {
       // якщо модель ДІЙСНО знята, усі ключі однаково впадуть у model_dead,
       // і це так само чесно відобразиться як "5/5 model_dead" в діагностиці.
       if (modelDead) {
-        lastError = 'Gemini model "' + model + '" is deprecated by Google: ' + rawMsg.slice(0, 200);
+        lastError = 'Gemini model "' + model + '" is deprecated by Google: ' + '[details omitted]';
         lastStatus = 502; // не пробрасываем чужой 404 как свой — это не "роут не найден"
         keyStatuses.push('model_dead');
         continue;
       }
 
       if (!gRes.ok || !text) {
-        lastError = 'Gemini HTTP ' + gRes.status + ' on key #' + (i + 1) + ': ' + JSON.stringify(gData).slice(0, 200);
+        lastError = 'Gemini HTTP ' + gRes.status + ' on key #' + (i + 1);
         // Любую прочую ошибку тоже не отдаём клиенту как есть, если это 4xx
         // не из нашего собственного роутинга — переводим в 502.
         lastStatus = gRes.status >= 400 && gRes.status < 500 ? 502 : gRes.status;
         keyStatuses.push(gRes.status);
-        if (!bodyByStatus[gRes.status]) bodyByStatus[gRes.status] = JSON.stringify(gData).slice(0, 180);
+        if (!bodyByStatus[gRes.status]) bodyByStatus[gRes.status] = '[details omitted]';
         continue;
       }
 
@@ -280,7 +280,7 @@ async function tryGemini(body, keys) {
         keyIndex: i + 1
       };
     } catch (e) {
-      lastError = 'Gemini network error on key #' + (i + 1) + (e.name === 'AbortError' ? ' (timeout > ' + PROVIDER_TIMEOUT_MS + 'ms)' : ': ' + e.message);
+      lastError = 'Gemini network error on key #' + (i + 1) + (e.name === 'AbortError' ? ' (timeout > ' + PROVIDER_TIMEOUT_MS + 'ms)' : ' (details omitted)');
       lastStatus = 502;
       keyStatuses.push('network_error');
       continue;
@@ -348,7 +348,7 @@ async function tryOpenRouterText(body, keys) {
         const data = await response.json().catch(() => null);
         const text = data?.choices?.[0]?.message?.content;
         if (!response.ok || !text) {
-          lastError = 'OpenRouter HTTP ' + response.status + ' on key #' + (i + 1) + ' model ' + model + ': ' + JSON.stringify(data).slice(0, 200);
+          lastError = 'OpenRouter HTTP ' + response.status + ' on key #' + (i + 1) + ' model ' + model;
           lastStatus = response.status >= 400 && response.status < 500 ? 502 : response.status;
           // 404 на цій моделі ("unavailable for free" тощо) — пробуємо
           // наступну модель з того самого ключа, а не одразу наступний ключ.
@@ -357,7 +357,7 @@ async function tryOpenRouterText(body, keys) {
         }
         return { ok: true, data: { choices: [{ message: { content: text } }], usage: data.usage }, providerUsed: 'openrouter', keyIndex: i + 1 };
       } catch (e) {
-        lastError = 'OpenRouter network error on key #' + (i + 1) + ' model ' + model + (e.name === 'AbortError' ? ' (timeout > ' + PROVIDER_TIMEOUT_MS + 'ms)' : ': ' + e.message);
+        lastError = 'OpenRouter network error on key #' + (i + 1) + ' model ' + model + (e.name === 'AbortError' ? ' (timeout > ' + PROVIDER_TIMEOUT_MS + 'ms)' : ' (details omitted)');
         lastStatus = 502;
         break;
       }
@@ -417,7 +417,7 @@ async function tryQwenVision(body, keys) {
         continue;
       }
       if (!qRes.ok || !text) {
-        lastError = 'Qwen HTTP ' + qRes.status + ' on key #' + (i + 1) + ': ' + JSON.stringify(qData).slice(0, 200);
+        lastError = 'Qwen HTTP ' + qRes.status + ' on key #' + (i + 1);
         lastStatus = qRes.status >= 400 && qRes.status < 500 ? 502 : qRes.status;
         continue;
       }
@@ -429,7 +429,7 @@ async function tryQwenVision(body, keys) {
         keyIndex: i + 1
       };
     } catch (e) {
-      lastError = 'Qwen network error on key #' + (i + 1) + (e.name === 'AbortError' ? ' (timeout > ' + PROVIDER_TIMEOUT_MS + 'ms)' : ': ' + e.message);
+      lastError = 'Qwen network error on key #' + (i + 1) + (e.name === 'AbortError' ? ' (timeout > ' + PROVIDER_TIMEOUT_MS + 'ms)' : ' (details omitted)');
       lastStatus = 502;
       continue;
     }
@@ -492,7 +492,7 @@ async function tryMistralVision(body, keys) {
         continue;
       }
       if (!mRes.ok || !text) {
-        lastError = 'Mistral HTTP ' + mRes.status + ' on key #' + (i + 1) + ': ' + JSON.stringify(mData).slice(0, 200);
+        lastError = 'Mistral HTTP ' + mRes.status + ' on key #' + (i + 1);
         lastStatus = mRes.status >= 400 && mRes.status < 500 ? 502 : mRes.status;
         continue;
       }
@@ -504,7 +504,7 @@ async function tryMistralVision(body, keys) {
         keyIndex: i + 1
       };
     } catch (e) {
-      lastError = 'Mistral network error on key #' + (i + 1) + (e.name === 'AbortError' ? ' (timeout > ' + PROVIDER_TIMEOUT_MS + 'ms)' : ': ' + e.message);
+      lastError = 'Mistral network error on key #' + (i + 1) + (e.name === 'AbortError' ? ' (timeout > ' + PROVIDER_TIMEOUT_MS + 'ms)' : ' (details omitted)');
       lastStatus = 502;
       continue;
     }
@@ -537,13 +537,13 @@ async function tryGroqWhisper(audioBuffer, mimeType, keys, language) {
       }
       const data = await response.json();
       if (!response.ok) {
-        lastError = 'Groq Whisper HTTP ' + response.status + ' on key #' + (i + 1) + ': ' + JSON.stringify(data).slice(0, 200);
+        lastError = 'Groq Whisper HTTP ' + response.status + ' on key #' + (i + 1);
         lastStatus = response.status;
         continue;
       }
       return { ok: true, text: data.text || '', keyIndex: i + 1 };
     } catch (e) {
-      lastError = 'Groq Whisper network error on key #' + (i + 1) + ': ' + e.message;
+      lastError = 'Groq Whisper network error on key #' + (i + 1) + ' (details omitted)';
       continue;
     }
   }
@@ -566,7 +566,7 @@ export default async function handler(req, res) {
       try {
         parsedBody = JSON.parse(parsedBody);
       } catch (e) {
-        res.status(400).json({ error: 'Invalid JSON body: ' + e.message });
+        res.status(400).json({ error: 'Invalid JSON body' });
         return;
       }
     }
@@ -707,7 +707,7 @@ export default async function handler(req, res) {
         : 'No provider had keys configured for this request.'),
     });
   } catch (e) {
-    console.error('[ai.js] UNCAUGHT ERROR:', e);
-    res.status(500).json({ error: 'Unhandled server error: ' + (e?.message || String(e)) });
+    console.error('[ai.js] UNCAUGHT ERROR:', e?.name || 'Error');
+    res.status(500).json({ error: 'Unhandled server error' });
   }
 }
