@@ -65,7 +65,7 @@ async function tryGroq(body, keys) {
         lastStatus = response.status;
         continue;
       }
-      return { ok: true, data, providerUsed: 'groq', keyIndex: i + 1 };
+      return { ok: true, data: {...data, model_used: data.model || body.model || null}, providerUsed: 'groq', keyIndex: i + 1 };
     } catch (e) {
       lastError = 'Groq network error on key #' + (i + 1) + (e.name === 'AbortError' ? ' (timeout > ' + PROVIDER_TIMEOUT_MS + 'ms)' : ' (details omitted)');
       continue;
@@ -119,7 +119,7 @@ async function tryCerebras(body, keys) {
           if (response.status === 404 && model === CEREBRAS_MODEL_PRIMARY) continue;
           break; // не-404 помилка (або вже fallback не спрацював) — йдемо до наступного ключа
         }
-        return { ok: true, data, providerUsed: 'cerebras', keyIndex: i + 1 };
+        return { ok: true, data: {...data, model_used: data.model || model}, providerUsed: 'cerebras', keyIndex: i + 1 };
       } catch (e) {
         lastError = 'Cerebras network error on key #' + (i + 1) + ' model ' + model + (e.name === 'AbortError' ? ' (timeout > ' + PROVIDER_TIMEOUT_MS + 'ms)' : ' (details omitted)');
         break;
@@ -262,6 +262,7 @@ async function tryGemini(body, keys) {
         ok: true,
         data: {
           choices: [{ message: { content: text } }],
+          model_used: gData?.modelVersion || model,
           // usageMetadata — реальні токени від Gemini (не оцінка). Раніше
           // взагалі не прокидувались далі — бекенд не мав жодного способу
           // знати фактичну вартість запиту, тільки гадати по тарифній
@@ -274,6 +275,7 @@ async function tryGemini(body, keys) {
             completion_tokens: gData?.usageMetadata?.candidatesTokenCount ?? null,
             total_tokens: gData?.usageMetadata?.totalTokenCount ?? null,
             cached_tokens: gData?.usageMetadata?.cachedContentTokenCount ?? null,
+            thoughts_tokens: gData?.usageMetadata?.thoughtsTokenCount ?? null,
           },
         },
         providerUsed: 'gemini',
@@ -355,7 +357,7 @@ async function tryOpenRouterText(body, keys) {
           if (response.status === 404) continue;
           break;
         }
-        return { ok: true, data: { choices: [{ message: { content: text } }], usage: data.usage }, providerUsed: 'openrouter', keyIndex: i + 1 };
+        return { ok: true, data: { choices: [{ message: { content: text } }], usage: data.usage, model_used: data.model || model }, providerUsed: 'openrouter', keyIndex: i + 1 };
       } catch (e) {
         lastError = 'OpenRouter network error on key #' + (i + 1) + ' model ' + model + (e.name === 'AbortError' ? ' (timeout > ' + PROVIDER_TIMEOUT_MS + 'ms)' : ' (details omitted)');
         lastStatus = 502;
@@ -424,7 +426,7 @@ async function tryQwenVision(body, keys) {
 
       return {
         ok: true,
-        data: { choices: [{ message: { content: text } }] },
+        data: { choices: [{ message: { content: text } }], usage: qData.usage || null, model_used: qData.model || 'qwen/qwen2.5-vl-72b-instruct:free' },
         providerUsed: 'qwen',
         keyIndex: i + 1
       };
@@ -499,7 +501,7 @@ async function tryMistralVision(body, keys) {
 
       return {
         ok: true,
-        data: { choices: [{ message: { content: text } }] },
+        data: { choices: [{ message: { content: text } }], usage: mData.usage || null, model_used: mData.model || process.env.MISTRAL_VISION_MODEL || 'mistral-medium-3-5' },
         providerUsed: 'mistral',
         keyIndex: i + 1
       };
@@ -711,3 +713,5 @@ export default async function handler(req, res) {
     res.status(500).json({ error: 'Unhandled server error' });
   }
 }
+
+
