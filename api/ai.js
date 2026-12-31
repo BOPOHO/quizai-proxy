@@ -612,7 +612,7 @@ export default async function handler(req, res) {
       const language = parsedBody.language || undefined;
       const result = await tryGroqWhisper(audioBuffer, mimeType, groqKeys, language);
       if (result.ok) {
-        res.status(200).json({ text: result.text });
+        res.status(200).json({ text: result.text, provider_used:'groq', model_used:'whisper-large-v3-turbo' });
         return;
       }
       let statusToClient = result.status || 500;
