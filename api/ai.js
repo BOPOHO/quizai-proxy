@@ -527,6 +527,7 @@ async function tryGroqWhisper(audioBuffer, mimeType, keys, language) {
       const form = new FormData();
       form.append('file', new Blob([audioBuffer], { type: mimeType }), 'audio.' + ext);
       form.append('model', 'whisper-large-v3-turbo');
+      form.append('response_format', 'verbose_json');
       if (language) form.append('language', language);
       const response = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
         method: 'POST',
@@ -544,7 +545,7 @@ async function tryGroqWhisper(audioBuffer, mimeType, keys, language) {
         lastStatus = response.status;
         continue;
       }
-      return { ok: true, text: data.text || '', keyIndex: i + 1 };
+      return { ok: true, text: data.text || '', durationSeconds: Number.isFinite(data.duration) && data.duration > 0 ? data.duration : null, keyIndex: i + 1 };
     } catch (e) {
       lastError = 'Groq Whisper network error on key #' + (i + 1) + ' (details omitted)';
       continue;
@@ -612,7 +613,7 @@ export default async function handler(req, res) {
       const language = parsedBody.language || undefined;
       const result = await tryGroqWhisper(audioBuffer, mimeType, groqKeys, language);
       if (result.ok) {
-        res.status(200).json({ text: result.text, provider_used:'groq', model_used:'whisper-large-v3-turbo' });
+        res.status(200).json({ text: result.text, provider_used:'groq', model_used:'whisper-large-v3-turbo', audio_duration_seconds:result.durationSeconds });
         return;
       }
       let statusToClient = result.status || 500;
