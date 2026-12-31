@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 // api/ai.js — Vercel serverless function
 // Три провайдера: Gemini, Cerebras, Groq. Каждый со своей ротацией ключей.
 // priority: "quality" — сначала Gemini, потом Cerebras, потом Groq (для генерации теста)
@@ -558,6 +559,15 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   if (req.method === 'OPTIONS') { res.status(200).end(); return; }
   if (req.method !== 'POST') { res.status(405).json({ error: 'Method not allowed' }); return; }
+  const secret = process.env.QG_PROXY_SECRET;
+  if (secret) {
+    const incoming = typeof req.headers['x-qg-internal'] === 'string' ? req.headers['x-qg-internal'] : '';
+    const expected = Buffer.from(secret), supplied = Buffer.from(incoming);
+    if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) {
+      res.status(403).json({error:'server_access_required'}); return;
+    }
+  }
+
 
   // Всё оборачиваем в try/catch, чтобы вместо "тихого" сбоя платформы
   // (который клиент видит как непонятный 404) всегда возвращался
@@ -713,5 +723,7 @@ export default async function handler(req, res) {
     res.status(500).json({ error: 'Unhandled server error' });
   }
 }
+
+
 
 

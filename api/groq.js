@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 // api/groq.js — Vercel serverless function
 // 5 ключей по очереди: если один упал (429 rate limit, 5xx, network error) — пробуем следующий
 
@@ -7,6 +8,15 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   if (req.method === 'OPTIONS') { res.status(200).end(); return; }
   if (req.method !== 'POST') { res.status(405).json({ error: 'Method not allowed' }); return; }
+  const secret = process.env.QG_PROXY_SECRET;
+  if (secret) {
+    const incoming = typeof req.headers['x-qg-internal'] === 'string' ? req.headers['x-qg-internal'] : '';
+    const expected = Buffer.from(secret), supplied = Buffer.from(incoming);
+    if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) {
+      res.status(403).json({error:'server_access_required'}); return;
+    }
+  }
+
 
   const keys = [
     process.env.GROQ_KEY_1,
@@ -66,3 +76,5 @@ export default async function handler(req, res) {
     error: 'All ' + keys.length + ' keys failed. Last error: ' + lastError,
   });
 }
+
+
